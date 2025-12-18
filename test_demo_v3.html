@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sepsis-AI | 智能重症决策系统</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            /* 科技感医疗配色 */
+            --bg-body: #f0f2f5;
+            --bg-panel: #ffffff;
+            --primary: #0052cc;      /* 深科技蓝 */
+            --primary-light: #e6f0ff;
+            --accent: #00d2d3;       /* 医疗青/高亮色 */
+            --text-dark: #172b4d;
+            --text-gray: #5e6c84;
+            --border: #dfe1e6;
+            --shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            --radius: 8px;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-body);
+            color: var(--text-dark);
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* 顶部导航栏 */
+        header {
+            background: linear-gradient(90deg, #0747a6 0%, #0052cc 100%);
+            color: white;
+            padding: 0 24px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            z-index: 100;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.2rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+        }
+        
+        .brand i { color: var(--accent); }
+
+        /* 主容器 */
+        .main-container {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 60px);
+        }
+
+        /* 左侧输入面板 */
+        .input-panel {
+            width: 400px;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            padding: 20px;
+            box-shadow: 2px 0 8px rgba(0,0,0,0.02);
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--bg-body);
+        }
+
+        .panel-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* 表单样式优化 */
+        .form-section {
+            margin-bottom: 24px;
+        }
+        
+        .section-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--text-gray);
+            font-weight: 700;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+
+        .form-group { flex: 1; }
+
+        label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-gray);
+            margin-bottom: 6px;
+        }
+
+        input, select, textarea {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            font-size: 0.9rem;
+            background: #fafbfc;
+            transition: all 0.2s;
+            box-sizing: border-box;
+            color: var(--text-dark);
+        }
+
+        input:focus, select:focus, textarea:focus {
+            background: #fff;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 82, 204, 0.1);
+            outline: none;
+        }
+
+        textarea { resize: vertical; height: 70px; }
+
+        /* 按钮样式 */
+        .action-bar {
+            margin-top: auto;
+            display: flex;
+            gap: 12px;
+            padding-top: 20px;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border-radius: 6px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.1s, box-shadow 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn:active { transform: scale(0.98); }
+
+        .btn-primary {
+            background: var(--primary);
+            color: white;
+            flex: 2;
+            box-shadow: 0 4px 10px rgba(0, 82, 204, 0.3);
+        }
+        .btn-primary:hover { background: #0747a6; }
+
+        .btn-outline {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-dark);
+            flex: 1;
+        }
+        .btn-outline:hover { background: var(--bg-body); }
+
+        /* 右侧输出面板 */
+        .output-panel {
+            flex: 1;
+            padding: 30px 40px;
+            overflow-y: auto;
+            position: relative;
+            background-color: #f4f5f7;
+            background-image: radial-gradient(#e6e9ef 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* 报告卡片样式 */
+        .report-card {
+            background: white;
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 30px;
+            margin-bottom: 24px;
+            animation: slideUp 0.5s ease-out;
+            border-left: 4px solid var(--primary);
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .report-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .report-text {
+            line-height: 1.8;
+            color: #333;
+            text-align: justify;
+        }
+        
+        .report-text strong {
+            color: #c0392b; /* 警示红 */
+            font-weight: 600;
+            background: rgba(192, 57, 43, 0.05);
+            padding: 0 4px;
+        }
+
+        /* 药物卡片网格 */
+        .drug-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 16px;
+            margin-top: 10px;
+        }
+
+        .drug-card {
+            background: #fff;
+            border: 1px solid #e1e4e8;
+            border-radius: 8px;
+            padding: 16px;
+            position: relative;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .drug-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+            border-color: var(--primary);
+        }
+
+        .drug-name {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-dark);
+            margin-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .drug-tag {
+            font-size: 0.7rem;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background: var(--primary-light);
+            color: var(--primary);
+            font-weight: 600;
+        }
+
+        .drug-desc {
+            font-size: 0.85rem;
+            color: #555;
+            margin-bottom: 12px;
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        .drug-evidence {
+            background: #f8f9fa;
+            border-left: 3px solid var(--accent);
+            padding: 8px 12px;
+            font-size: 0.75rem;
+            color: #666;
+            border-radius: 0 4px 4px 0;
+        }
+        
+        .evidence-icon { margin-right: 5px; color: var(--accent); }
+
+        /* Loading Screen */
+        .loading-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255, 255, 255, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 50;
+            backdrop-filter: blur(5px);
+        }
+
+        /* Logo Placeholder Styling */
+        .logo-placeholder {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: var(--primary-light);
+            border-radius: 50%;
+            border: 2px solid var(--primary);
+            position: relative;
+        }
+        
+        /* 模拟的 Logo 动画环 */
+        .logo-ring {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            border: 3px solid transparent;
+            border-top-color: var(--accent);
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+
+        .loading-text {
+            color: var(--text-dark);
+            font-weight: 600;
+            margin-top: 10px;
+        }
+        
+        .loading-subtext {
+            font-size: 0.8rem;
+            color: var(--text-gray);
+            margin-top: 5px;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            margin-top: 100px;
+            color: var(--text-gray);
+        }
+        .empty-icon {
+            font-size: 4rem;
+            color: #dfe1e6;
+            margin-bottom: 20px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="brand">
+            <i class="fas fa-microscope"></i>
+            SEPSIS-AI DECISION
+        </div>
+        <div style="font-size: 0.8rem; opacity: 0.8;">
+            Version 2.0.1 (Pro)
+        </div>
+    </header>
+
+    <div class="main-container">
+        <div class="input-panel">
+            <div class="panel-header">
+                <div class="panel-title"><i class="fas fa-file-medical-alt"></i> 临床数据录入</div>
+                <button class="btn-outline" onclick="loadExample()" style="padding: 4px 10px; font-size: 0.75rem;">
+                    <i class="fas fa-download"></i> 载入示例
+                </button>
+            </div>
+
+            <div class="form-section">
+                <div class="section-label"><i class="fas fa-user-injured"></i> 患者画像</div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>年龄 (岁)</label>
+                        <input type="number" id="age" placeholder="0">
+                    </div>
+                    <div class="form-group">
+                        <label>性别</label>
+                        <select id="gender">
+                            <option value="女性">女性</option>
+                            <option value="男性">男性</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>主诊断</label>
+                    <input type="text" id="diagnosis" placeholder="例：重症肺炎">
+                </div>
+                <div class="form-group" style="margin-top:10px;">
+                    <label>关键病原菌 (痰/血/尿)</label>
+                    <textarea id="pathogens" placeholder="例：肺克，嗜麦芽，白念"></textarea>
+                </div>
+            </div>
+
+            <div class="form-section">
+                <div class="section-label"><i class="fas fa-vial"></i> 关键生物标志物</div>
+                <div class="form-row">
+                    <div class="form-group"><label>WBC (x10⁹/L)</label><input type="number" id="wbc" step="0.1"></div>
+                    <div class="form-group"><label>中性粒 (%)</label><input type="number" id="neu" step="0.1"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>PCT (ng/mL)</label><input type="number" id="pct" step="0.01"></div>
+                    <div class="form-group"><label>CRP (mg/L)</label><input type="number" id="crp" step="0.1"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>IL-6 (pg/mL)</label><input type="number" id="il6" step="0.1"></div>
+                    <div class="form-group"><label>CD4+ (个/μL)</label><input type="number" id="cd4"></div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group"><label>白蛋白 (g/L)</label><input type="number" id="alb" step="0.1"></div>
+                    <div class="form-group"><label>肌酐 (μmol/L)</label><input type="number" id="cre" step="0.1"></div>
+                </div>
+            </div>
+
+            <div class="action-bar">
+                <button class="btn btn-primary" onclick="generateReport()">
+                    <i class="fas fa-brain"></i> AI 智能分析
+                </button>
+                <button class="btn btn-outline" onclick="clearForm()">
+                    <i class="fas fa-trash-alt"></i> 重置
+                </button>
+            </div>
+        </div>
+
+        <div class="output-panel">
+            
+            <div id="loading" class="loading-overlay">
+                <div class="logo-placeholder">
+                    <i class="fas fa-dna" style="font-size: 2rem; color: var(--primary);"></i>
+                    <div class="logo-ring"></div>
+                </div>
+                <div class="loading-text">正在分析临床数据...</div>
+                <div class="loading-subtext">匹配指南：SSC 2021 / IDSA / 中国重症共识</div>
+            </div>
+
+            <div id="empty-state" class="empty-state">
+                <div class="empty-icon"><i class="fas fa-notes-medical"></i></div>
+                <h3>等待数据输入</h3>
+                <p>请在左侧填写患者信息，AI 将为您生成精准用药建议</p>
+            </div>
+
+            <div id="result-container" style="display: none;">
+                
+                <div class="report-card">
+                    <div class="report-title"><i class="fas fa-search-location"></i> 整体病情评估与诊断逻辑</div>
+                    <div class="report-text" id="assessment-text"></div>
+                </div>
+
+                <div class="report-card">
+                    <div class="report-title"><i class="fas fa-project-diagram"></i> 药物选择逻辑链 (CoT)</div>
+                    <div class="report-text" id="logic-text"></div>
+                </div>
+
+                <div class="report-card" style="border-left-color: var(--accent);">
+                    <div class="report-title"><i class="fas fa-prescription-bottle-alt"></i> 最终推荐方案与证据依据</div>
+                    <div class="drug-grid" id="drug-grid">
+                        </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 模拟数据填充 ---
+        function loadExample() {
+            document.getElementById('age').value = "85";
+            document.getElementById('gender').value = "女性";
+            document.getElementById('diagnosis').value = "重症肺炎 (HAP)";
+            document.getElementById('pathogens').value = "痰：肺克(Klebsiella)，嗜麦芽(Stenotrophomonas)，白念(Candida)";
+            document.getElementById('wbc').value = "10.4";
+            document.getElementById('neu').value = "86.3";
+            document.getElementById('pct').value = "0.60";
+            document.getElementById('crp').value = "69.3";
+            document.getElementById('il6').value = "19.3";
+            document.getElementById('cd4').value = "349";
+            document.getElementById('alb').value = "34.0";
+            document.getElementById('cre').value = "135.0";
+        }
+
+        function clearForm() {
+            document.querySelectorAll('input, select, textarea').forEach(el => el.value = '');
+            document.getElementById('result-container').style.display = 'none';
+            document.getElementById('empty-state').style.display = 'block';
+        }
+
+        // --- 核心逻辑引擎 ---
+        async function generateReport() {
+            const loading = document.getElementById('loading');
+            const resultContainer = document.getElementById('result-container');
+            const emptyState = document.getElementById('empty-state');
+            
+            // 数据获取
+            const data = {
+                age: document.getElementById('age').value || "?",
+                gender: document.getElementById('gender').value,
+                dx: document.getElementById('diagnosis').value || "未知诊断",
+                pathogens: document.getElementById('pathogens').value,
+                neu: parseFloat(document.getElementById('neu').value) || 0,
+                pct: parseFloat(document.getElementById('pct').value) || 0,
+                cd4: parseFloat(document.getElementById('cd4').value) || 0,
+                il6: parseFloat(document.getElementById('il6').value) || 0,
+                cre: parseFloat(document.getElementById('cre').value) || 0,
+                alb: parseFloat(document.getElementById('alb').value) || 0
+            };
+
+            // 1. UI 状态切换
+            emptyState.style.display = 'none';
+            resultContainer.style.display = 'none';
+            loading.style.display = 'flex';
+
+            // 2. 模拟计算延迟
+            await new Promise(r => setTimeout(r, 1500));
+
+            // 3. 逻辑推理 (Rule-based Mock LLM)
+            
+            // A. 评估文案生成
+            let assessment = `该患者为 ${data.age} 岁${data.gender}，临床主诊断为 ${data.dx}。`;
+            if (data.neu > 75 || data.pct > 0.5) {
+                assessment += ` 实验室指标显示 **中性粒细胞比例(${data.neu}%)** 与 **PCT(${data.pct}ng/mL)** 显著升高，提示处于 **感染严重期**，炎症反应剧烈。`;
+            }
+            if (data.cd4 < 400 && data.cd4 > 0) {
+                assessment += ` 值得警惕的是，患者 **CD4+T细胞仅 ${data.cd4}个/μL**，存在明显的 **免疫麻痹(Immune Paralysis)**，这通常预示着重症患者由于长期消耗导致的免疫功能衰竭。`;
+            }
+            if (data.cre > 100) {
+                assessment += ` 伴随肌酐升高(${data.cre}μmol/L)，提示已出现肾功能损伤(AKI)，需注意药物代谢清除率。`;
+            }
+
+            // B. 用药逻辑 & 药物列表生成
+            let logic = "基于病原学结果与免疫状态，治疗策略如下：";
+            let drugs = [];
+
+            const p = data.pathogens;
+
+            // 逻辑1：针对嗜麦芽
+            if (p.includes("嗜麦芽") || p.includes("Stenotrophomonas")) {
+                logic += `\n1. 检出 **嗜麦芽窄食单胞菌**：该菌对碳青霉烯类天然耐药。一线推荐 SMZ-TMP，但考虑到患者肌酐升高(${data.cre}μmol/L)可能加重肾损，或考虑头孢哌酮/舒巴坦(舒普深)加大剂量。此处优先选择含酶抑制剂复合制剂。`;
+                drugs.push({
+                    name: "头孢哌酮/舒巴坦 (Cefoperazone/Sulbactam)",
+                    tag: "抗细菌 | 广谱",
+                    desc: "针对嗜麦芽及部分耐药革兰阴性菌。需根据肾功能调整给药间隔。",
+                    evidence: "《中国嗜麦芽窄食单胞菌感染诊治专家共识》: 含酶抑制剂复合制剂为推荐方案之一。"
+                });
+            }
+
+            // 逻辑2：针对肺克 (假如只是普通肺克，若为CRKP则不同，这里按重症处理)
+            if (p.includes("肺克") || p.includes("Klebsiella")) {
+                // 如果没有上面那个药，这里可能会加碳青霉烯，但有了头孢哌酮舒巴坦通常可以覆盖，或者联合
+                // 演示目的，我们加一个替加环素作为备选或联合
+                drugs.push({
+                    name: "替加环素 (Tigecycline)",
+                    tag: "抗细菌 | 联合用药",
+                    desc: "首剂100mg，之后50mg q12h。用于覆盖可能的MDR菌株（多重耐药）。",
+                    evidence: "IDSA 2023 Guidelines: 针对MDR肠杆菌科细菌的联合治疗选项。"
+                });
+            }
+
+            // 逻辑3：针对真菌
+            if (p.includes("白念") || p.includes("Candida")) {
+                logic += `\n2. 检出 **白念珠菌** 且患者高龄免疫差，必须启动抗真菌治疗。`;
+                drugs.push({
+                    name: "氟康唑 (Fluconazole)",
+                    tag: "抗真菌",
+                    desc: "首剂400mg，维持200-400mg qd。针对白念珠菌的一线用药。",
+                    evidence: "IDSA Candidiasis Guidelines: 对非光滑/克柔念珠菌的首选推荐。"
+                });
+            }
+
+            // 逻辑4：免疫调节
+            if (data.cd4 < 400 && data.cd4 > 0) {
+                logic += `\n3. 针对 **CD4+ < 400** 的免疫麻痹状态，单纯抗感染效果可能不佳，建议联合免疫增强治疗。`;
+                drugs.push({
+                    name: "胸腺法新 (Thymosin alpha-1)",
+                    tag: "免疫调节",
+                    desc: "1.6mg, 皮下注射, qd 或 qod。旨在提升淋巴细胞计数，逆转免疫抑制。",
+                    evidence: "ETASS Trial / 中国脓毒症免疫抑制诊治专家共识: 改善脓毒症患者细胞免疫功能。"
+                });
+            }
+
+            // 逻辑5：低蛋白/支持
+            if (data.alb < 35 && data.alb > 0) {
+                drugs.push({
+                    name: "人血白蛋白 (Human Albumin)",
+                    tag: "支持治疗",
+                    desc: "纠正低蛋白血症，维持胶体渗透压，增强药物运输能力。",
+                    evidence: "SSC Guidelines: 对于需要大量晶体液复苏的患者建议使用白蛋白。"
+                });
+            }
+
+            // 4. 渲染数据
+            document.getElementById('assessment-text').innerHTML = assessment.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+            document.getElementById('logic-text').innerText = logic;
+
+            const grid = document.getElementById('drug-grid');
+            grid.innerHTML = '';
+            
+            if(drugs.length === 0) {
+                 grid.innerHTML = '<div style="color:#666;">暂无特定药物推荐，请完善病原学数据。</div>';
+            } else {
+                drugs.forEach(d => {
+                    const card = `
+                        <div class="drug-card">
+                            <div class="drug-name">
+                                ${d.name}
+                            </div>
+                            <div style="margin-bottom:8px;">
+                                <span class="drug-tag">${d.tag}</span>
+                            </div>
+                            <div class="drug-desc">${d.desc}</div>
+                            <div class="drug-evidence">
+                                <i class="fas fa-book-medical evidence-icon"></i> ${d.evidence}
+                            </div>
+                        </div>
+                    `;
+                    grid.innerHTML += card;
+                });
+            }
+
+            loading.style.display = 'none';
+            resultContainer.style.display = 'block';
+        }
+    </script>
+</body>
+</html>
